@@ -150,7 +150,7 @@ public class UserController : ControllerBase
     }
 
     [HttpPatch("{id:guid}/approve")]
-    public async Task<IActionResult> ApproveUser(Guid id, [FromBody] Approve approval)
+    public async Task<IActionResult> ApproveUser(Guid id)
     {
         if (!IsAdmin())
         {
@@ -224,6 +224,11 @@ public class UserController : ControllerBase
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> DeleteUser(Guid id)
     {
+        if (!IsAdmin())
+        {
+            return StatusCode(403, new { Message = "Admin privileges required." });
+        }
+
         var success = await _userService.DeleteAsync(id);
         if (!success)
         {
