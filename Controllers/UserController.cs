@@ -1,11 +1,13 @@
 ﻿using Backend.Models;
 using Backend.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Backend.Controllers;
 
 [Route("users")]
 [ApiController]
+[Authorize]
 public class UserController : ControllerBase
 {
     private readonly UserService _userService;
@@ -17,9 +19,19 @@ public class UserController : ControllerBase
         _logger = logger;
     }
 
+    private bool IsAdmin()
+    {
+        return User.IsInRole("Admin");
+    }
+
     [HttpGet]
     public async Task<IActionResult> ListUsers()
     {
+        if (!IsAdmin())
+        {
+            return StatusCode(403, new { Message = "Admin privileges required." });
+        }
+
         var users = await _userService.ListAsync();
         return Ok(users);
     }
@@ -27,6 +39,11 @@ public class UserController : ControllerBase
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetUser(Guid id)
     {
+        if (!IsAdmin())
+        {
+            return StatusCode(403, new { Message = "Admin privileges required." });
+        }
+
         var user = await _userService.GetAsync(id);
         if (user == null)
         {
@@ -38,6 +55,11 @@ public class UserController : ControllerBase
     [HttpGet("approval-pending")]
     public async Task<IActionResult> GetPendingUsers()
     {
+        if (!IsAdmin())
+        {
+            return StatusCode(403, new { Message = "Admin privileges required." });
+        }
+
         var users = await _userService.GetPendingAsync();
         return Ok(users);
     }
@@ -61,6 +83,7 @@ public class UserController : ControllerBase
             return BadRequest(new { Message = ex.Message });
         }
     }
+
     [HttpPost("admin")]
     public async Task<IActionResult> CreateAdmin([FromBody] Admin admin)
     {
@@ -84,6 +107,11 @@ public class UserController : ControllerBase
     [HttpPost("approve")]
     public async Task<IActionResult> ApproveBatch([FromBody] List<string> emails)
     {
+        if (!IsAdmin())
+        {
+            return StatusCode(403, new { Message = "Admin privileges required." });
+        }
+
         if (emails == null || !emails.Any())
         {
             return BadRequest(new { Message = "Email list cannot be empty." });
@@ -119,38 +147,30 @@ public class UserController : ControllerBase
     }
 
     [HttpPatch("{id:guid}/approve")]
-    public async Task<IActionResult> ApproveUser(Guid id, [FromBody] Approve approval)
+    public async Task<IActionResult> ApproveUser(Guid id)
     {
-        if(approval.role=="admin")
+        if (!IsAdmin())
         {
-            var success = await _userService.ApproveAdminAsync(id,approval.DepartmentIds);
-            if (!success)
-            {
-                return NotFound(new { Message = "AdminUser not found." });
-            }
+            return StatusCode(403, new { Message = "Admin privileges required." });
         }
-        else if(approval.role=="cleaner" ||  approval.role=="default")
+
+        var success = await _userService.ApproveAsync(id);
+        if (!success)
         {
-            if(approval.deskId==null&&approval.DepartmentIds==null)
-            {
-                return BadRequest(new { Message = "User type requires more information." });
-            }
-            var success = await _userService.ApproveUserAsync(id,approval.deskId,approval.DepartmentIds);
-            if (!success)
-            {
-                return NotFound(new { Message = "User not found." });
-            }
+            return NotFound(new { Message = "User not found." });
         }
-        else
-        {
-            return BadRequest(new { Message = "User type is invalid." });
-        }
-         return Ok(new { Message = "User approved successfully." });
+
+        return Ok(new { Message = "User approved successfully." });
     }
 
     [HttpPatch("{id:guid}/reject")]
     public async Task<IActionResult> RejectUser(Guid id)
     {
+        if (!IsAdmin())
+        {
+            return StatusCode(403, new { Message = "Admin privileges required." });
+        }
+
         var success = await _userService.RejectAsync(id);
         if (!success)
         {
@@ -163,6 +183,11 @@ public class UserController : ControllerBase
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> DeleteUser(Guid id)
     {
+        if (!IsAdmin())
+        {
+            return StatusCode(403, new { Message = "Admin privileges required." });
+        }
+
         var success = await _userService.DeleteAsync(id);
         if (!success)
         {
@@ -179,7 +204,7 @@ public class UserController : ControllerBase
 
         if (desk is null)
         {
-           return NotFound(new  { Message = "User's desk not found." }); 
+           return NotFound(new  { Message = "User's desk not found." });
         }
 
         return Ok(desk);
@@ -204,11 +229,4 @@ public class Preset
     public double PresetHeight { get; set; } // preferred height (mm), stored in Desk.PreferredHeight
     public double? SecondHeight { get; set; } // other mode's height (mm), stored in Desk.SecondHeight
 
-}
-
-public class Approve
-{
-    public string role { get; set; } = "";
-    public Guid? deskId { get; set; }
-    public List<Guid>? DepartmentIds { get; set; }
 }
