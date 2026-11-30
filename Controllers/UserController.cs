@@ -184,6 +184,18 @@ public class UserController : ControllerBase
 
         return Ok(desk);
     }
+    [HttpGet("{id:guid}/departments")]
+    public async Task<IActionResult> GetDepartments(Guid id)
+    {
+        var departments = await _userService.GetDepartments(id);
+
+        if (departments is null)
+        {
+            return NotFound(new { Message = "User's departments not found." });
+        }
+
+        return Ok(departments);
+    }
 }
 
 public class Preset

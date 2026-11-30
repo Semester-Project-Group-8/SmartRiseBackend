@@ -216,6 +216,7 @@ public class DeskService
                 DepartmentId = null,
                 EmployeeId = null,
                 PreferredHeight = 750,
+                SecondHeight = 1500,
                 CompanyHeight = 750
             });
 

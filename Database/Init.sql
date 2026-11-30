@@ -47,6 +47,7 @@ CREATE TABLE desk(
     minor INT,
     external_desk_id VARCHAR(17) NOT NULL,
     preferred_height FLOAT NOT NULL,
+    secondary_height FLOAT NOT NULL,
     company_height FLOAT NOT NULL,
 
     employee_id UUID,

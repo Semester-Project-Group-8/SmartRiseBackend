@@ -313,4 +313,15 @@ public class UserService
 
         return desk;
     }
+    public async Task<object?> GetDepartments(Guid id)
+    {
+        var departments = await _context.WorksIn
+            .Where(w => w.EmployeeId == id)
+            .Select(w => w.Department)
+            .ToListAsync();
+
+        if(departments == null) return null;
+        return departments;
+
+    }
 }
