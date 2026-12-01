@@ -267,4 +267,83 @@ public class DeskService
         _logger.LogInformation("Updated desk '{DeskId}'.", deskId);
         return true;
     }
+
+    public async Task<bool> LiftDesksByMajorAsync(int major)
+    {
+        var desksToLift = await _dbContext.Desks
+            .Where(d => d.Department != null && d.Department.Major == major)
+            .ToListAsync();
+
+        if (!desksToLift.Any())
+        {
+            _logger.LogWarning("No desks found for major '{Major}'.", major);
+            return false;
+        }
+
+        var succeeded = await LiftDesksAsync(desksToLift);
+
+        if (succeeded)
+        {
+            _logger.LogInformation("Lifted all desks for major '{Major}'.", major);
+        }
+
+        return succeeded;
+    }
+
+    public async Task<bool> LiftDesksByMajorMinorAsync(int major, int minor)
+    {
+        var desksToLift = await _dbContext.Desks
+            .Where(d => d.Department != null && d.Department.Major == major && d.Minor == minor)
+            .ToListAsync();
+
+        if (!desksToLift.Any())
+        {
+            _logger.LogWarning("No desks found for department with major '{Major}' and minor '{Minor}'.", major, minor);
+            return false;
+        }
+
+        var succeeded = await LiftDesksAsync(desksToLift);
+
+        if (succeeded)
+        {
+            _logger.LogInformation("Lifted all desks for major '{Major}' and minor '{Minor}'.", major, minor);
+        }
+
+        return succeeded;
+    }
+
+    private async Task<bool> LiftDesksAsync(List<Desk> desks)
+    {
+        var allSucceeded = true;
+
+        foreach (var desk in desks)
+        {
+            if (string.IsNullOrWhiteSpace(desk.ExternalDeskId))
+            {
+                _logger.LogWarning("Desk '{DeskId}' has no external API ID.", desk.Id);
+                allSucceeded = false;
+                continue;
+            }
+
+            try
+            {
+                var succeeded = await _deskClient.SetDeskPositionAsync(
+                    desk.ExternalDeskId,
+                    (int)desk.PreferredHeight);
+
+                if (!succeeded)
+                {
+                    _logger.LogWarning("Failed to lift desk '{DeskId}'.", desk.Id);
+                    allSucceeded = false;
+                }
+            }
+            catch (Exception exception)
+            {
+                _logger.LogError(exception, "Failed to lift desk '{DeskId}'.", desk.Id);
+                allSucceeded = false;
+            }
+        }
+
+        return allSucceeded;
+    }
 }
