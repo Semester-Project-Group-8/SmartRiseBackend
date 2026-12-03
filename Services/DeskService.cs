@@ -216,6 +216,7 @@ public class DeskService
                 DepartmentId = null,
                 EmployeeId = null,
                 PreferredHeight = 750,
+                SecondHeight = 1500,
                 CompanyHeight = 750
             });
 
@@ -224,5 +225,126 @@ public class DeskService
 
         await _dbContext.SaveChangesAsync();
         return createdCount;
+    }
+
+    public async Task<bool> UpdateDeskMinorMajorAsync(Guid deskId, Dictionary<string, int?> values)
+    {
+        var desk = await _dbContext.Desks
+            .FirstOrDefaultAsync(d => d.Id == deskId);
+
+        if (desk == null)
+        {
+            _logger.LogWarning("Desk '{DeskId}' not found for updating minor/major.", deskId);
+            return false;
+        }
+
+        if (values.TryGetValue("minor", out var minor))
+        {
+            desk.Minor = minor;
+        }
+
+        if (values.TryGetValue("major", out var major))
+        {
+            if (major.HasValue)
+            {
+                var department = await _dbContext.Departments
+                    .FirstOrDefaultAsync(d => d.Major == major.Value);
+
+                if (department == null)
+                {
+                    _logger.LogWarning("No department with major '{Major}' found.", major.Value);
+                    return false;
+                }
+
+                desk.DepartmentId = department.Id;
+            }
+            else
+            {
+                desk.DepartmentId = null;
+            }
+        }
+
+        await _dbContext.SaveChangesAsync();
+        _logger.LogInformation("Updated desk '{DeskId}'.", deskId);
+        return true;
+    }
+
+    public async Task<bool> LiftDesksByMajorAsync(int major)
+    {
+        var desksToLift = await _dbContext.Desks
+            .Where(d => d.Department != null && d.Department.Major == major)
+            .ToListAsync();
+
+        if (!desksToLift.Any())
+        {
+            _logger.LogWarning("No desks found for major '{Major}'.", major);
+            return false;
+        }
+
+        var succeeded = await LiftDesksAsync(desksToLift);
+
+        if (succeeded)
+        {
+            _logger.LogInformation("Lifted all desks for major '{Major}'.", major);
+        }
+
+        return succeeded;
+    }
+
+    public async Task<bool> LiftDesksByMajorMinorAsync(int major, int minor)
+    {
+        var desksToLift = await _dbContext.Desks
+            .Where(d => d.Department != null && d.Department.Major == major && d.Minor == minor)
+            .ToListAsync();
+
+        if (!desksToLift.Any())
+        {
+            _logger.LogWarning("No desks found for department with major '{Major}' and minor '{Minor}'.", major, minor);
+            return false;
+        }
+
+        var succeeded = await LiftDesksAsync(desksToLift);
+
+        if (succeeded)
+        {
+            _logger.LogInformation("Lifted all desks for major '{Major}' and minor '{Minor}'.", major, minor);
+        }
+
+        return succeeded;
+    }
+
+    private async Task<bool> LiftDesksAsync(List<Desk> desks)
+    {
+        var allSucceeded = true;
+
+        foreach (var desk in desks)
+        {
+            if (string.IsNullOrWhiteSpace(desk.ExternalDeskId))
+            {
+                _logger.LogWarning("Desk '{DeskId}' has no external API ID.", desk.Id);
+                allSucceeded = false;
+                continue;
+            }
+
+            try
+            {
+                var succeeded = await _deskClient.SetDeskPositionAsync(
+                    desk.ExternalDeskId,
+                    1320);
+
+                if (!succeeded)
+                {
+                    _logger.LogWarning("Failed to lift desk '{DeskId}'.", desk.Id);
+                    allSucceeded = false;
+                }
+            }
+            catch (Exception exception)
+            {
+                _logger.LogError(exception, "Failed to lift desk '{DeskId}'.", desk.Id);
+                allSucceeded = false;
+            }
+        }
+
+        return allSucceeded;
     }
 }

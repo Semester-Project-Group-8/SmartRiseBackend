@@ -1,7 +1,4 @@
-using Backend.Models;
-using Backend.Services;
-using Microsoft.AspNetCore.Mvc;
-using System.Net.Http.Json;
+using System.Text;
 using Backend.Models.DeskApi;
 
 namespace Backend.Clients;
@@ -62,11 +59,16 @@ public class DeskClient
     public async Task<bool> SetDeskPositionAsync(string deskId, int positionMm)
     {
         var url = $"{_baseUrl}api/v2/{_apiKey}/desks/{deskId}/state";
-        var target_height = new DeskPosition { PositionMm = positionMm };
+        var targetHeight = new DeskPosition { PositionMm = positionMm };
 
-        var response = await _httpClient.PutAsJsonAsync(url, target_height);
+        var json = System.Text.Json.JsonSerializer.Serialize(targetHeight);
+        var bytes = Encoding.UTF8.GetBytes(json);
+        var content = new ByteArrayContent(bytes);
+        content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json");
+
         try
         {
+            var response = await _httpClient.PutAsync(url, content);
             return response.IsSuccessStatusCode;
         }
         catch (Exception ex)

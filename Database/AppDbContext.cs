@@ -11,7 +11,7 @@ namespace Backend.Database
         public DbSet<Department> Departments => Set<Department>();
         public DbSet<Employee> Employees => Set<Employee>();
         public DbSet<Desk> Desks => Set<Desk>();
-        public DbSet<WorksIn> WorksIns => Set<WorksIn>();
+        public DbSet<WorksIn> WorksIn => Set<WorksIn>();
         public DbSet<Ticket> Tickets => Set<Ticket>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)//tells efcore what our models map to into the db
@@ -45,6 +45,8 @@ namespace Backend.Database
                 entity.HasMany(e => e.Desks)
                       .WithOne(e => e.Department)
                       .HasForeignKey(e => e.DepartmentId);
+                entity.Property(e => e.AdminId)
+                      .HasColumnName("admin_id");
             });
             modelBuilder.Entity<Employee>(entity =>
             {
@@ -64,6 +66,7 @@ namespace Backend.Database
                 entity.Property(e => e.ExternalDeskId).HasColumnName("external_desk_id");
                 entity.Property(e => e.Id).HasColumnName("id").HasDefaultValueSql("gen_random_uuid()");
                 entity.Property(e => e.PreferredHeight).HasColumnName("preferred_height");
+                entity.Property(e => e.SecondHeight).HasColumnName("secondary_height");
                 entity.Property(e => e.CompanyHeight).HasColumnName("company_height");
                 entity.Property(e => e.EmployeeId).HasColumnName("employee_id");
                 entity.Property(e => e.DepartmentId).HasColumnName("department_id");
