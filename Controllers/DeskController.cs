@@ -178,4 +178,30 @@ public class DeskController : ControllerBase
 
         return Ok(new { Message = "Desk minor and department major updated successfully." });
     }
+
+    [HttpPost("lift/{major}")]
+    public async Task<IActionResult> LiftDesksByMajor(int major)
+    {
+        var result = await _deskService.LiftDesksByMajorAsync(major);
+
+        if (!result)
+        {
+            return StatusCode(500, new { Message = "Failed to lift desks for the specified major." });
+        }
+
+        return Ok(new { Message = "Desks lifted successfully for the specified major." });
+    }
+
+    [HttpPost("lift/{major}/{minor}")]
+    public async Task<IActionResult> LiftDesksByMajorMinor(int major, int minor)
+    {
+        var result = await _deskService.LiftDesksByMajorMinorAsync(major, minor);
+
+        if (!result)
+        {
+            return StatusCode(500, new { Message = "Failed to lift desks for the specified major and minor." });
+        }
+
+        return Ok(new { Message = "Desks lifted successfully for the specified major and minor." });
+    }
 }
