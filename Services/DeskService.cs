@@ -59,6 +59,8 @@ public class DeskService
 
         _logger.LogInformation("Desk '{DeskId}' moved for user '{User}'.", desk.Id, email);
 
+        await SyncDesksAsync();
+
         return true;
     }
 
