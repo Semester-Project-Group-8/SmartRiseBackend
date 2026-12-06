@@ -22,12 +22,13 @@ namespace Backend.Database
             {
                 //mapping table
                 entity.ToTable("admin");
-                //mapping collumns
-                entity.Property(e => e.DateOfBirth).HasColumnName("date_of_birth");
+                //mapping columns
                 entity.Property(e => e.Id).HasColumnName("id").HasDefaultValueSql("gen_random_uuid()");
-                entity.Property(e => e.Name).HasColumnName("name");
-                entity.Property(e => e.Email).HasColumnName("email");
-                entity.Property(e => e.PasswordHash).HasColumnName("password_hash");
+                entity.Property(e => e.EmployeeId).HasColumnName("employee_id");
+
+                entity.HasOne(e => e.Employee)
+                      .WithOne(e => e.Admin)
+                      .HasForeignKey<Admin>(e => e.EmployeeId);
 
                 //relationships => admin has many departments for one admin
                 entity.HasMany(e => e.Departments)
@@ -58,6 +59,10 @@ namespace Backend.Database
                 entity.Property(e => e.PasswordHash).HasColumnName("password_hash");
                 entity.Property(e => e.AccountStatus).HasColumnName("account_status");
                 entity.Property(e => e.Role).HasColumnName("role");
+
+                entity.HasMany(e => e.WorksIn)
+                      .WithOne(w => w.Cleaner)
+                      .HasForeignKey(w => w.EmployeeId);
             });
             modelBuilder.Entity<Desk>(entity =>
             {

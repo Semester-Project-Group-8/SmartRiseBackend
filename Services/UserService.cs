@@ -86,24 +86,46 @@ public class UserService
 
     public async Task<Admin?> CreateAsync(Admin admin)
     {
-        if(await _context.Employees.AnyAsync(e => e.Email == admin.Email) || await _context.Admins.AnyAsync(e => e.Email == admin.Email))
+        if (await _context.Employees.AnyAsync(e => e.Email == admin.Email))
         {
             _logger.LogInformation("Superuser creation failed. Email is already assigned to another user.");
             return null;
         }
+
         if (admin.Id == Guid.Empty)
         {
             admin.Id = Guid.NewGuid();
         }
-        if (!string.IsNullOrWhiteSpace(admin.PasswordHash))
+
+        var employee = admin.Employee ?? new Employee
         {
-            admin.PasswordHash = _passwordService.HashPassword(admin, admin.PasswordHash);
+            Id = Guid.NewGuid(),
+            Name = admin.Name,
+            Email = admin.Email,
+            DateOfBirth = admin.DateOfBirth,
+            PasswordHash = admin.PasswordHash,
+            AccountStatus = "active",
+            Role = "admin"
+        };
+
+        if (!string.IsNullOrWhiteSpace(employee.PasswordHash))
+        {
+            employee.PasswordHash = _passwordService.HashPassword(employee, employee.PasswordHash);
         }
         else
         {
             _logger.LogInformation("Superuser creation failed. Password is required.");
             return null;
         }
+
+        if (admin.EmployeeId == Guid.Empty)
+        {
+            admin.EmployeeId = employee.Id;
+        }
+
+        admin.Employee = employee;
+
+        _context.Employees.Add(employee);
         _context.Admins.Add(admin);
         await _context.SaveChangesAsync();
 
@@ -141,83 +163,97 @@ public class UserService
         return true;
     }
 
-    public async Task<bool> ApproveUserAsync(Guid id,Guid? deskGuid,List<Guid>? departmentGuids)
+    public async Task<bool> ApproveUserAsync(Guid id, Guid? deskGuid)
     {
         var employee = await _context.Employees.FindAsync(id);
         if (employee == null) return false;
         employee.AccountStatus = "active";
-        if(deskGuid!=null)
-        {
-            employee.Role = "default";
-            var desk= await _context.Desks.FindAsync(deskGuid);
-            if (desk == null)
-            {
-                _logger.LogInformation("Desk -  {deskGuid} - not found.", deskGuid);
-                return false;
-            }
-            desk.EmployeeId = employee.Id;
-        }
-        else if(departmentGuids!=null) 
-        {
-            employee.Role = "cleaner";
+        employee.Role = "default";
 
-            foreach(var departmentId in departmentGuids)
-            {
-                var department = await _context.Departments.FindAsync(departmentId);
-                if(department == null)
-                {
-                    _logger.LogInformation("Department -  {departmentId} - not found." , departmentId);
-                    return false;
-                }    
-                employee.WorksIn.Add(new WorksIn
-                {
-                    EmployeeId = employee.Id,
-                    DepartmentId = department.Id,
-                    StartTime = department.StartTime.AddHours(-2),
-                    EndTime=department.StartTime.AddHours(-1)
-                });
-            }
-        }
-        else
+        var desk = await _context.Desks.FindAsync(deskGuid.Value);
+        if (desk == null)
         {
-            _logger.LogInformation("Missing user information.");
+            _logger.LogInformation("Desk - {deskGuid} - not found.", deskGuid);
             return false;
         }
-        await _context.SaveChangesAsync();
+        desk.EmployeeId = employee.Id;
 
-        _logger.LogInformation("Approved user {Id}", id);
+        await _context.SaveChangesAsync();
+        _logger.LogInformation("Approved default employee user {Id}", id);
         return true;
     }
-    public async Task<bool> ApproveAdminAsync(Guid id,List<Guid>? departmentGuids)
+
+    public async Task<bool> ApproveCleanerAsync(Guid id, List<Guid> departmentGuids)
     {
         var employee = await _context.Employees.FindAsync(id);
-        if (employee == null || departmentGuids==null) return false;
+        if (employee == null || departmentGuids == null) return false;
 
-        Admin admin = new Admin
+        employee.AccountStatus = "active";
+        employee.Role = "cleaner";
+
+        // Cleaners cannot have a desk
+        var existingDesk = await _context.Desks.FirstOrDefaultAsync(d => d.EmployeeId == employee.Id);
+        if (existingDesk != null)
         {
-            Name=employee.Name,
-            PasswordHash=employee.PasswordHash,
-            DateOfBirth=employee.DateOfBirth,
-            Email=employee.Email,
-        };
-
-        _context.Admins.Add(admin);
+            existingDesk.EmployeeId = null;
+        }
 
         foreach (var departmentId in departmentGuids)
         {
             var department = await _context.Departments.FindAsync(departmentId);
             if (department == null)
             {
-                _logger.LogInformation("Department -  {departmentId} - not found.", departmentId);
+                _logger.LogInformation("Department - {departmentId} - not found.", departmentId);
                 return false;
             }
-            department.Admin = admin;
+            employee.WorksIn.Add(new WorksIn
+            {
+                EmployeeId = employee.Id,
+                DepartmentId = department.Id,
+                StartTime = department.StartTime.AddHours(-2),
+                EndTime = department.StartTime.AddHours(-1)
+            });
         }
 
-        _context.Employees.Remove(employee);
         await _context.SaveChangesAsync();
+        _logger.LogInformation("Approved cleaner user {Id}", id);
+        return true;
+    }
+    public async Task<bool> ApproveAdminAsync(Guid id, List<Guid>? departmentGuids)
+    {
+        var employee = await _context.Employees.FindAsync(id);
+        if (employee == null) return false;
 
-        _logger.LogInformation("Approved superuser {Id}", id);
+        employee.Role = "admin";
+        employee.AccountStatus = "active";
+
+        var admin = await _context.Admins.FirstOrDefaultAsync(a => a.EmployeeId == employee.Id);
+        if (admin == null)
+        {
+            admin = new Admin
+            {
+                Id = Guid.NewGuid(),
+                EmployeeId = employee.Id
+            };
+            _context.Admins.Add(admin);
+        }
+
+        if (departmentGuids != null)
+        {
+            foreach (var departmentId in departmentGuids)
+            {
+                var department = await _context.Departments.FindAsync(departmentId);
+                if (department == null)
+                {
+                    _logger.LogInformation("Department - {departmentId} - not found.", departmentId);
+                    return false;
+                }
+                department.AdminId = admin.Id;
+            }
+        }
+
+        await _context.SaveChangesAsync();
+        _logger.LogInformation("Approved employee {Id} as admin", id);
         return true;
     }
 
@@ -320,7 +356,6 @@ public class UserService
             .Select(w => w.Department)
             .ToListAsync();
 
-        if(departments == null) return null;
         return departments;
 
     }

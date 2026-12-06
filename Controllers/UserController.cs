@@ -19,10 +19,7 @@ public class UserController : ControllerBase
         _logger = logger;
     }
 
-    private bool IsAdmin()
-    {
-        return User.IsInRole("Admin");
-    }
+    private bool IsAdmin() => User.IsInRole("Admin");
 
     [HttpGet]
     public async Task<IActionResult> ListUsers()
@@ -87,6 +84,11 @@ public class UserController : ControllerBase
     [HttpPost("admin")]
     public async Task<IActionResult> CreateAdmin([FromBody] Admin admin)
     {
+        if (!IsAdmin())
+        {
+            return StatusCode(403, new { Message = "Admin privileges required." });
+        }
+
         if (!ModelState.IsValid)
         {
             return BadRequest(ModelState);
@@ -95,8 +97,8 @@ public class UserController : ControllerBase
         try
         {
             var createdUser = await _userService.CreateAsync(admin);
-            if (createdUser is null) return  BadRequest(new { Message = "User could not be created." });
-            return CreatedAtAction(nameof(GetUser), new { id = createdUser.Id }, createdUser);
+            if (createdUser is null) return BadRequest(new { Message = "User could not be created." });
+            return CreatedAtAction(nameof(GetUser), new { id = createdUser.EmployeeId }, createdUser);
         }
         catch (Exception ex)
         {
@@ -148,19 +150,57 @@ public class UserController : ControllerBase
     }
 
     [HttpPatch("{id:guid}/approve")]
-    public async Task<IActionResult> ApproveUser(Guid id)
+    public async Task<IActionResult> ApproveUser(Guid id, [FromBody] Approve approval)
     {
         if (!IsAdmin())
         {
             return StatusCode(403, new { Message = "Admin privileges required." });
         }
 
-        var success = await _userService.ApproveAsync(id);
-        if (!success)
+        switch (approval.Role.ToLower())
         {
-            return NotFound(new { Message = "User not found." });
-        }
+            case "admin":
+            {
+                var success = await _userService.ApproveAdminAsync(id, approval.DepartmentIds);
+                if (!success)
+                {
+                    return NotFound(new { Message = "Admin user not found." });
+                }
 
+                break;
+            }
+            case "cleaner":
+            {
+                if (approval.DepartmentIds == null || !approval.DepartmentIds.Any())
+                {
+                    return BadRequest(new { Message = "Cleaner role requires department IDs." });
+                }
+                var success = await _userService.ApproveCleanerAsync(id, approval.DepartmentIds);
+                if (!success)
+                {
+                    return NotFound(new { Message = "Cleaner user or department not found." });
+                }
+
+                break;
+            }
+            case "default":
+            case "employee":
+            {
+                if (approval.DeskId == null)
+                {
+                    return BadRequest(new { Message = "Employee role requires a desk ID." });
+                }
+                var success = await _userService.ApproveUserAsync(id, approval.DeskId.Value);
+                if (!success)
+                {
+                    return NotFound(new { Message = "User or desk not found." });
+                }
+
+                break;
+            }
+            default:
+                return BadRequest(new { Message = "User type is invalid." });
+        }
         return Ok(new { Message = "User approved successfully." });
     }
 
@@ -184,11 +224,6 @@ public class UserController : ControllerBase
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> DeleteUser(Guid id)
     {
-        if (!IsAdmin())
-        {
-            return StatusCode(403, new { Message = "Admin privileges required." });
-        }
-
         var success = await _userService.DeleteAsync(id);
         if (!success)
         {
@@ -226,7 +261,16 @@ public class UserController : ControllerBase
 
 public class Preset
 {
-    public bool PresetValue { get; set; } // True = sit || False = stand
-    public double PresetHeight { get; set; }
+    public Preset(double presetHeight)
+    {
+        PresetHeight = presetHeight;
+    }
 
+    public double PresetHeight { get; }
+}
+public class Approve
+{
+    public string Role { get; set; } = "";
+    public Guid? DeskId { get; set; }
+    public List<Guid>? DepartmentIds { get; }
 }
