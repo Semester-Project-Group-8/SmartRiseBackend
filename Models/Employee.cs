@@ -10,6 +10,7 @@ public class Employee
     public string AccountStatus { get; set; } = "";
     public string Role { get; set; } = "";
     public Desk? Desk { get; set; }
+    public Admin? Admin { get; set; }
     public ICollection<Ticket> Tickets { get; set; } = new List<Ticket>();
     public ICollection<WorksIn> WorksIn { get; set; } = new List<WorksIn>();
 }

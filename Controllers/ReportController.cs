@@ -1,11 +1,13 @@
 ﻿using Backend.Models;
 using Backend.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Backend.Controllers;
 
 [Route("api/reports")]
 [ApiController]
+[Authorize]
 public class ReportController : ControllerBase
 {
     private readonly ILogger<ReportController> _logger;

@@ -1,4 +1,3 @@
-using Backend.Models;
 using Backend.Models.DeskApi;
 using Backend.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -18,6 +17,9 @@ public class DeskController : ControllerBase
     {
         _deskService = deskService;
     }
+
+    private bool IsAdmin() => User.IsInRole("Admin");
+    private bool IsAdminOrCleaner() => User.IsInRole("Admin") || User.IsInRole("Cleaner");
 
     [HttpPost("detect")]
     public async Task<IActionResult> Detect([FromBody] string state)
@@ -76,6 +78,11 @@ public class DeskController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetDesks()
     {
+        if (!IsAdmin())
+        {
+            return StatusCode(403, new { Message = "Admin privileges required." });
+        }
+
         var desks = await _deskService.GetDesksAsync();
         return Ok(desks);
     }
@@ -112,6 +119,11 @@ public class DeskController : ControllerBase
     [HttpPost("height")]
     public async Task<IActionResult> SetAllDesksHeight([FromBody] DeskPosition heightUpdate)
     {
+        if (!IsAdminOrCleaner())
+        {
+            return StatusCode(403, new { Message = "Admin or Cleaner privileges required." });
+        }
+
         if (!ModelState.IsValid)
         {
             return BadRequest(ModelState);
@@ -130,6 +142,11 @@ public class DeskController : ControllerBase
     [HttpPost("{deskId}/assignment")]
     public async Task<IActionResult> AssignDesk(Guid deskId, [FromBody] DeskOwnershipStatus assignment)
     {
+        if (!IsAdmin())
+        {
+            return StatusCode(403, new { Message = "Admin privileges required." });
+        }
+
         if (!ModelState.IsValid)
         {
             return BadRequest(ModelState);
@@ -148,6 +165,11 @@ public class DeskController : ControllerBase
     [HttpDelete("{deskId}/assignment")]
     public async Task<IActionResult> UnassignDesk(Guid deskId, [FromBody] DeskOwnershipStatus unassignment)
     {
+        if (!IsAdmin())
+        {
+            return StatusCode(403, new { Message = "Admin privileges required." });
+        }
+
         if (!ModelState.IsValid)
         {
             return BadRequest(ModelState);
@@ -165,6 +187,11 @@ public class DeskController : ControllerBase
     [HttpPost("sync")]
     public async Task<IActionResult> SyncDesks()
     {
+        if (!IsAdmin())
+        {
+            return StatusCode(403, new { Message = "Admin privileges required." });
+        }
+
         var createdCount = await _deskService.SyncDesksAsync();
         return Ok(new { CreatedCount = createdCount });
     }
@@ -172,9 +199,9 @@ public class DeskController : ControllerBase
     [HttpPatch("{deskId}/minor-major")]
     public async Task<IActionResult> UpdateDeskMinorMajor(Guid deskId, [FromBody] Dictionary<string, int?> body)
     {
-        if (body == null)
+        if (!IsAdminOrCleaner())
         {
-            return BadRequest(new { Message = "Request body is required." });
+            return StatusCode(403, new { Message = "Admin or Cleaner privileges required." });
         }
 
         if (body.TryGetValue("minor", out var minor) && minor.HasValue && minor.Value < 0)
@@ -200,6 +227,11 @@ public class DeskController : ControllerBase
     [HttpPost("lift/{major}")]
     public async Task<IActionResult> LiftDesksByMajor(int major)
     {
+        if (!IsAdminOrCleaner())
+        {
+            return StatusCode(403, new { Message = "Admin or Cleaner privileges required." });
+        }
+
         var result = await _deskService.LiftDesksByMajorAsync(major);
 
         if (!result)
@@ -213,6 +245,11 @@ public class DeskController : ControllerBase
     [HttpPost("lift/{major}/{minor}")]
     public async Task<IActionResult> LiftDesksByMajorMinor(int major, int minor)
     {
+        if (!IsAdminOrCleaner())
+        {
+            return StatusCode(403, new { Message = "Admin or Cleaner privileges required." });
+        }
+
         var result = await _deskService.LiftDesksByMajorMinorAsync(major, minor);
 
         if (!result)

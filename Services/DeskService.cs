@@ -23,14 +23,62 @@ public class DeskService
         _deskClient = deskClient;
     }
 
+    // Changed it so it can handle cleaner calling it and it lifts all tables
     public async Task<bool> ProcessDetectionAsync(string email, string state)
     {
         var employee = await _dbContext.Employees
             .Include(e => e.Desk)
+            .Include(e => e.WorksIn)
+                .ThenInclude(w => w.Department)
+                    .ThenInclude(d => d.Desks)
             .FirstOrDefaultAsync(e => e.Email == email);
 
-        var desk = employee?.Desk;
-        if (employee == null || desk == null)
+        if (employee == null)
+        {
+            _logger.LogWarning("No user found with email '{Email}'!", email);
+            return false;
+        }
+
+        if (employee.Role.ToLowerInvariant() == "cleaner")
+        {
+            var departments = employee.WorksIn
+                .Select(w => w.Department)
+                .Where(d => d != null)
+                .ToList();
+
+            if (!departments.Any())
+            {
+                _logger.LogWarning("Cleaner '{Email}' has no assigned departments.", email);
+                return false;
+            }
+
+            var allDesks = departments
+                .SelectMany(d => d.Desks)
+                .Where(d => !string.IsNullOrWhiteSpace(d.ExternalDeskId))
+                .ToList();
+
+            if (allDesks.Count == 0)
+            {
+                _logger.LogWarning("No external desks found in departments assigned to cleaner '{Email}'.", email);
+                return false;
+            }
+
+            var allSucceeded = true;
+            foreach (var d in allDesks)
+            {
+                var targetHeight = state == "entered" ? d.PreferredHeight : d.CompanyHeight;
+                var moved = await _deskClient.SetDeskPositionAsync(d.ExternalDeskId, (int)targetHeight);
+                if (moved) continue;
+                _logger.LogWarning("Failed to move desk '{DeskId}' for cleaner.", d.Id);
+                allSucceeded = false;
+            }
+
+            _logger.LogInformation("Lifted all desks in assigned departments for cleaner '{Email}'.", email);
+            return allSucceeded;
+        }
+
+        var desk = employee.Desk;
+        if (desk == null)
         {
             _logger.LogWarning("No desk is assigned to user '{User}'.", email);
             return false;
@@ -46,11 +94,11 @@ public class DeskService
             ? desk.PreferredHeight
             : desk.CompanyHeight;
 
-        var moved = await _deskClient.SetDeskPositionAsync(
+        var movedSingle = await _deskClient.SetDeskPositionAsync(
             desk.ExternalDeskId,
             (int)height);
 
-        if (!moved)
+        if (!movedSingle)
         {
             _logger.LogWarning("Failed to move desk '{DeskId}'.", desk.Id);
             return false;
