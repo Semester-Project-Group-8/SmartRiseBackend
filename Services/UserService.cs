@@ -153,18 +153,28 @@ public class UserService
             {
                 return false;
             }
-            desk.PreferredHeight = (float)preset.PresetHeight;
+            ApplyPreset(desk, preset);
             await _context.SaveChangesAsync();
             return true;
         }
 
-        employee.Desk.PreferredHeight = (float)preset.PresetHeight;
+        ApplyPreset(employee.Desk, preset);
         await _context.SaveChangesAsync();
 
         _logger.LogInformation("Updated presets for user {Id} to height {Height}", id, preset.PresetHeight);
         return true;
     }
 
+    private static void ApplyPreset(Desk desk, Preset preset)
+    {
+        desk.PreferredHeight = (float)preset.PresetHeight;
+        if (preset.SecondHeight.HasValue)
+        {
+            desk.SecondHeight = (float)preset.SecondHeight.Value;
+        }
+    }
+
+    public async Task<bool> ApproveUserAsync(Guid id,Guid? deskGuid,List<Guid>? departmentGuids)
     public async Task<bool> ApproveUserAsync(Guid id, Guid? deskGuid)
     {
         var employee = await _context.Employees.FindAsync(id);

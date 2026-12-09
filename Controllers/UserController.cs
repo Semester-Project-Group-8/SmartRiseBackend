@@ -261,12 +261,8 @@ public class UserController : ControllerBase
 
 public class Preset
 {
-    public Preset(double presetHeight)
-    {
-        PresetHeight = presetHeight;
-    }
-
-    public double PresetHeight { get; }
+    public double PresetHeight { get; set; } // preferred height (mm), stored in Desk.PreferredHeight
+    public double? SecondHeight { get; set; } // other mode's height (mm), stored in Desk.SecondHeight
 }
 public class Approve
 {
