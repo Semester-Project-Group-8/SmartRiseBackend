@@ -3,6 +3,7 @@ using Backend.Models.DeskApi;
 using Backend.Database;
 using Backend.Clients;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Backend.Services;
 
@@ -55,6 +56,7 @@ public class DeskService
             return false;
         }
 
+        desk.LastBeaconSeenAt = state == "entered" ? DateTime.UtcNow : null;
         await _dbContext.SaveChangesAsync();
 
         _logger.LogInformation("Desk '{DeskId}' moved for user '{User}'.", desk.Id, email);
@@ -62,6 +64,74 @@ public class DeskService
         await SyncDesksAsync();
 
         return true;
+    }
+
+    public async Task<bool> ProcessHeartbeatAsync(string email)
+    {
+        var employee = await _dbContext.Employees
+            .Include(e => e.Desk)
+            .FirstOrDefaultAsync(e => e.Email == email);
+
+        if (employee?.Desk == null)
+        {
+            _logger.LogWarning("No desk is assigned to user '{User}'.", email);
+            return false;
+        }
+
+        employee.Desk.LastBeaconSeenAt = DateTime.UtcNow;
+        await _dbContext.SaveChangesAsync();
+        return true;
+    }
+
+    public async Task ResetDesksWithStaleHeartbeatsAsync()
+    {
+        var staleBefore = DateTime.UtcNow.AddHours(-1);
+        var desks = await _dbContext.Desks
+            .AsNoTracking()
+            .Where(d => d.EmployeeId != null && d.LastBeaconSeenAt != null && d.LastBeaconSeenAt < staleBefore)
+            .ToListAsync();
+
+        foreach (var desk in desks)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(desk.ExternalDeskId))
+                {
+                    _logger.LogWarning("Desk '{DeskId}' has no external API ID.", desk.Id);
+                    continue;
+                }
+
+                var stillStaleBefore = DateTime.UtcNow.AddHours(-1);
+                var isStillStale = await _dbContext.Desks
+                    .AsNoTracking()
+                    .AnyAsync(d => d.Id == desk.Id
+                        && d.EmployeeId != null
+                        && d.LastBeaconSeenAt == desk.LastBeaconSeenAt
+                        && d.LastBeaconSeenAt < stillStaleBefore);
+
+                if (!isStillStale)
+                {
+                    continue;
+                }
+
+                var moved = await _deskClient.SetDeskPositionAsync(desk.ExternalDeskId, (int)desk.CompanyHeight);
+                if (!moved)
+                {
+                    _logger.LogWarning("Failed to reset desk '{DeskId}' after stale beacon heartbeat.", desk.Id);
+                    continue;
+                }
+
+                await _dbContext.Desks
+                    .Where(d => d.Id == desk.Id
+                        && d.EmployeeId != null
+                        && d.LastBeaconSeenAt == desk.LastBeaconSeenAt)
+                    .ExecuteUpdateAsync(update => update.SetProperty(d => d.LastBeaconSeenAt, (DateTime?)null));
+            }
+            catch (Exception exception)
+            {
+                _logger.LogError(exception, "Failed to reset desk '{DeskId}' after stale beacon heartbeat.", desk.Id);
+            }
+        }
     }
 
     public async Task<List<Desk>> GetDesksAsync()
@@ -348,5 +418,35 @@ public class DeskService
         }
 
         return allSucceeded;
+    }
+}
+
+public sealed class DeskHeartbeatMonitor : BackgroundService
+{
+    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly ILogger<DeskHeartbeatMonitor> _logger;
+
+    public DeskHeartbeatMonitor(IServiceScopeFactory scopeFactory, ILogger<DeskHeartbeatMonitor> logger)
+    {
+        _scopeFactory = scopeFactory;
+        _logger = logger;
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
+        while (await timer.WaitForNextTickAsync(stoppingToken))
+        {
+            try
+            {
+                await using var scope = _scopeFactory.CreateAsyncScope();
+                var deskService = scope.ServiceProvider.GetRequiredService<DeskService>();
+                await deskService.ResetDesksWithStaleHeartbeatsAsync();
+            }
+            catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
+            {
+                _logger.LogError(exception, "Failed to process stale beacon heartbeats.");
+            }
+        }
     }
 }
