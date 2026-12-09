@@ -224,6 +224,11 @@ public class UserController : ControllerBase
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> DeleteUser(Guid id)
     {
+        if (!IsAdmin())
+        {
+            return StatusCode(403, new { Message = "Admin privileges required." });
+        }
+
         var success = await _userService.DeleteAsync(id);
         if (!success)
         {
@@ -264,6 +269,7 @@ public class Preset
     public double PresetHeight { get; set; } // preferred height (mm), stored in Desk.PreferredHeight
     public double? SecondHeight { get; set; } // other mode's height (mm), stored in Desk.SecondHeight
 }
+
 public class Approve
 {
     public string Role { get; set; } = "";

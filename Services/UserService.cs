@@ -174,7 +174,6 @@ public class UserService
         }
     }
 
-    public async Task<bool> ApproveUserAsync(Guid id,Guid? deskGuid,List<Guid>? departmentGuids)
     public async Task<bool> ApproveUserAsync(Guid id, Guid? deskGuid)
     {
         var employee = await _context.Employees.FindAsync(id);
