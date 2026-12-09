@@ -2,15 +2,28 @@
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
-CREATE TABLE admin(
+CREATE TABLE employee(
     id UUID NOT NULL DEFAULT gen_random_uuid(),
     name VARCHAR(100) NOT NULL,
     email email_t NOT NULL,
 	date_of_birth DATE NOT NULL,
     password_hash TEXT NOT NULL,
+	account_status VARCHAR(30) NOT NULL,
+    role VARCHAR(30) NOT NULL,
+
+    CONSTRAINT pk_employee PRIMARY KEY(id),
+	CONSTRAINT uq_employee_email UNIQUE(email),
+	CONSTRAINT chk_employee_account_status CHECK(account_status IN('active', 'pending')),
+    CONSTRAINT chk_employee_role CHECK(role IN('default', 'cleaner', 'admin'))
+);
+
+CREATE TABLE admin(
+    id UUID NOT NULL DEFAULT gen_random_uuid(),
+    employee_id UUID NOT NULL,
 
     CONSTRAINT pk_admin PRIMARY KEY(id),
-	CONSTRAINT uq_admin_email UNIQUE(email)
+    CONSTRAINT uq_admin_employee UNIQUE(employee_id),
+    CONSTRAINT fk_admin_employee FOREIGN KEY(employee_id) REFERENCES employee(id) ON DELETE CASCADE
 );
 
 CREATE TABLE department(
@@ -25,21 +38,6 @@ CREATE TABLE department(
     CONSTRAINT chk_department_hours CHECK(start_time<end_time),
 
     CONSTRAINT fk_department_admin FOREIGN KEY (admin_id) REFERENCES admin(id)
-);
-
-CREATE TABLE employee(
-    id UUID NOT NULL DEFAULT gen_random_uuid(),
-    name VARCHAR(100) NOT NULL,
-    email email_t NOT NULL,
-	date_of_birth DATE NOT NULL,
-    password_hash TEXT NOT NULL,
-	account_status VARCHAR(30) NOT NULL,
-    role VARCHAR(30) NOT NULL,
-
-    CONSTRAINT pk_employee PRIMARY KEY(id),
-	CONSTRAINT uq_employee_email UNIQUE(email),
-	CONSTRAINT chk_employee_account_status CHECK(account_status IN('active', 'pending')),
-    CONSTRAINT chk_employee_role CHECK(role IN('default', 'cleaner'))
 );
 
 CREATE TABLE desk(

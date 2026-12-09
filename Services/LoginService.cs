@@ -25,23 +25,34 @@ public class LoginService
 
     public async Task<string?> Login(LoginRequest request)
     {
-        Employee? employee = await _dbContext.Employees.FirstOrDefaultAsync(e => e.Email == request.UserMail);
-        Admin? admin = await _dbContext.Admins.FirstOrDefaultAsync(a => a.Email == request.UserMail);
-        if ((employee != null && _passwordService.VerifyPassword(employee, employee.PasswordHash, request.Password)) || (admin != null && _passwordService.VerifyPassword(admin, admin.PasswordHash, request.Password)))
-        {
-            _logger.LogInformation($"User {request.UserMail} logged in successfully.");
-            return GenerateJwtToken(request.UserMail);
-        }
-        else if(employee==null && admin==null)
+        var employee = await _dbContext.Employees
+            .Include(e => e.Admin)
+            .FirstOrDefaultAsync(e => e.Email == request.UserMail);
+
+        if (employee == null)
         {
             _logger.LogWarning($"Login failed: User with email {request.UserMail} not found.");
             return null;
         }
-        _logger.LogInformation($"User {request.UserMail} login failed.");
-        return null;
+
+        if (!_passwordService.VerifyPassword(employee, employee.PasswordHash, request.Password))
+        {
+            _logger.LogInformation($"User {request.UserMail} login failed: incorrect password.");
+            return null;
+        }
+
+        string role = employee.Role?.ToLowerInvariant() switch
+        {
+            "admin" => "Admin",
+            "cleaner" => "Cleaner",
+            _ => "Employee"
+        };
+
+        _logger.LogInformation($"{role} {request.UserMail} logged in successfully.");
+        return GenerateJwtToken(request.UserMail, role);
     }
 
-    private string GenerateJwtToken(string email)
+    private string GenerateJwtToken(string email, string role)
     {
         var securityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes("TokenSecurityPasscode123456789_32chars")); 
         var credentials = new SigningCredentials(securityKey, SecurityAlgorithms.HmacSha256);
@@ -49,7 +60,8 @@ public class LoginService
         var claims = new[]
         {
             new Claim(JwtRegisteredClaimNames.Sub, email),
-            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+            new Claim(ClaimTypes.Role, role)
         };
 
         var token = new JwtSecurityToken(
