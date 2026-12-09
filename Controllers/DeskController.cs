@@ -55,6 +55,24 @@ public class DeskController : ControllerBase
         return Ok(new { Message = "Desk height updated successfully." });
     }
 
+    [HttpPost("heartbeat")]
+    public async Task<IActionResult> Heartbeat()
+    {
+        var email = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            return Unauthorized();
+        }
+
+        var result = await _deskService.ProcessHeartbeatAsync(email);
+        if (!result)
+        {
+            return NotFound(new { Message = "User or assigned desk not found." });
+        }
+
+        return Ok(new { Message = "Beacon heartbeat recorded." });
+    }
+
     [HttpGet]
     public async Task<IActionResult> GetDesks()
     {

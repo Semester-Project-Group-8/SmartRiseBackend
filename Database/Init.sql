@@ -49,6 +49,7 @@ CREATE TABLE desk(
     preferred_height FLOAT NOT NULL,
     secondary_height FLOAT NOT NULL,
     company_height FLOAT NOT NULL,
+    last_beacon_seen_at TIMESTAMP WITH TIME ZONE,
 
     employee_id UUID,
     department_id UUID,
