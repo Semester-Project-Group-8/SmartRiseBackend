@@ -22,6 +22,7 @@ public class UserService
     {
         return await _context.Employees
             .Include(e => e.Desk)
+            .Include(e => e.Admin)
             .ToListAsync();
     }
 
@@ -29,6 +30,7 @@ public class UserService
     {
         return await _context.Employees
             .Include(e => e.Desk)
+            .Include(e => e.Admin)
             .FirstOrDefaultAsync(e => e.Id == id);
     }
 
@@ -351,6 +353,15 @@ public class UserService
     }
     public async Task<object?> GetDepartments(Guid id)
     {
+        var admin = await _context.Admins
+            .Include(a => a.Departments)
+            .FirstOrDefaultAsync(a => a.EmployeeId == id || a.Id == id);
+
+        if (admin != null)
+        {
+            return admin.Departments.ToList();
+        }
+
         var departments = await _context.WorksIn
             .Where(w => w.EmployeeId == id)
             .Select(w => w.Department)

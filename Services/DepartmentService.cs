@@ -17,16 +17,33 @@ public class DepartmentService
 
     public async Task<List<Department>> ListAsync()
     {
-        return await _context.Departments
-            .Include(a => a.Admin)
+        var departments = await _context.Departments
+            .Include(d => d.Admin)
             .ToListAsync();
+
+        foreach (var dept in departments)
+        {
+            if (dept.Admin != null)
+            {
+                dept.AdminId = dept.Admin.EmployeeId;
+            }
+        }
+
+        return departments;
     }
 
     public async Task<Department?> GetAsync(Guid id)
     {
-        return await _context.Departments
-            .Include(a => a.Admin)
+        var department = await _context.Departments
+            .Include(d => d.Admin)
             .FirstOrDefaultAsync(d => d.Id == id);
+
+        if (department?.Admin != null)
+        {
+            department.AdminId = department.Admin.EmployeeId;
+        }
+
+        return department;
     }
 
     public async Task<Department?> CreateAsync(Department department)
