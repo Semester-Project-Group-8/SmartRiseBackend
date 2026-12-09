@@ -73,6 +73,9 @@ namespace Backend.Database
                 entity.Property(e => e.PreferredHeight).HasColumnName("preferred_height");
                 entity.Property(e => e.SecondHeight).HasColumnName("secondary_height");
                 entity.Property(e => e.CompanyHeight).HasColumnName("company_height");
+                entity.Property(e => e.LastBeaconSeenAt)
+                      .HasColumnName("last_beacon_seen_at")
+                      .HasColumnType("timestamp with time zone");
                 entity.Property(e => e.EmployeeId).HasColumnName("employee_id");
                 entity.Property(e => e.DepartmentId).HasColumnName("department_id");
 

@@ -17,6 +17,7 @@ builder.Services.AddScoped<LoginService>();
 builder.Services.AddOpenApi();
 
 builder.Services.AddScoped<DeskService>();
+builder.Services.AddHostedService<DeskHeartbeatMonitor>();
 builder.Services.AddScoped<PasswordService>();
 builder.Services.AddScoped<UserService>();
 builder.Services.AddScoped<ReportService>();
