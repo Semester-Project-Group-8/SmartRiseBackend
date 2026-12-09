@@ -201,7 +201,8 @@ public class UserController : ControllerBase
 public class Preset
 {
     public bool PresetValue { get; set; } // True = sit || False = stand
-    public double PresetHeight { get; set; }
+    public double PresetHeight { get; set; } // preferred height (mm), stored in Desk.PreferredHeight
+    public double? SecondHeight { get; set; } // other mode's height (mm), stored in Desk.SecondHeight
 
 }
 
