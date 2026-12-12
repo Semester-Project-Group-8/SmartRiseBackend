@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Backend.Services;
 using Backend.Database;
+using Backend.Workers;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
@@ -25,6 +26,7 @@ builder.Services.AddScoped<ReportService>();
 builder.Services.AddScoped<DepartmentService>();
 builder.Services.AddHttpClient<Backend.Clients.DeskClient>();
 builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(builder.Configuration.GetConnectionString("Database")));
+builder.Services.AddHostedService<DeskSyncWorker>();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
