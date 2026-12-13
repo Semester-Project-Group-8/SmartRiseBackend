@@ -23,6 +23,7 @@ public class UserService
         return await _context.Employees
             .Include(e => e.Desk)
             .Include(e => e.Admin)
+            .Where(e => e.AccountStatus == "active")
             .ToListAsync();
     }
 
