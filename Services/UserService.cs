@@ -364,19 +364,47 @@ public class UserService
     {
         var admin = await _context.Admins
             .Include(a => a.Departments)
+                .ThenInclude(d => d.Admin)
             .FirstOrDefaultAsync(a => a.EmployeeId == id || a.Id == id);
 
         if (admin != null)
         {
+            foreach (var d in admin.Departments)
+            {
+                if (d.Admin != null) d.AdminId = d.Admin.EmployeeId;
+            }
             return admin.Departments.ToList();
         }
 
-        var departments = await _context.WorksIn
+        var cleanerDepartments = await _context.WorksIn
             .Where(w => w.EmployeeId == id)
+            .Include(w => w.Department)
+                .ThenInclude(d => d.Admin)
             .Select(w => w.Department)
             .ToListAsync();
 
-        return departments;
+        if (cleanerDepartments.Any())
+        {
+            foreach (var d in cleanerDepartments)
+            {
+                if (d.Admin != null) d.AdminId = d.Admin.EmployeeId;
+            }
+            return cleanerDepartments;
+        }
 
+        var employee = await _context.Employees
+            .Include(e => e.Desk)
+                .ThenInclude(d => d.Department)
+                    .ThenInclude(dept => dept.Admin)
+            .FirstOrDefaultAsync(e => e.Id == id);
+
+        if (employee?.Desk?.Department != null)
+        {
+            var dept = employee.Desk.Department;
+            if (dept.Admin != null) dept.AdminId = dept.Admin.EmployeeId;
+            return dept;
+        }
+
+        return null;
     }
 }
