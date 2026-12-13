@@ -50,18 +50,7 @@ public class UserService
 
         if (existingEmployee != null)
         {
-            existingEmployee.Name = string.IsNullOrWhiteSpace(employee.Name) ? existingEmployee.Name : employee.Name;
-            existingEmployee.DateOfBirth = employee.DateOfBirth != DateOnly.MinValue ? employee.DateOfBirth : existingEmployee.DateOfBirth;
-            if (string.IsNullOrWhiteSpace(existingEmployee.PasswordHash) && !string.IsNullOrEmpty(employee.PasswordHash))
-            {
-                employee.PasswordHash = _passwordService.HashPassword(employee, employee.PasswordHash);
-            }
-            existingEmployee.Role = string.IsNullOrWhiteSpace(employee.Role) ? existingEmployee.Role : employee.Role;
-            existingEmployee.AccountStatus = string.IsNullOrWhiteSpace(employee.AccountStatus) ? existingEmployee.AccountStatus : "active";
-
-            await _context.SaveChangesAsync();
-            _logger.LogInformation("Updated preapproved user {Email} with ID {Id}", existingEmployee.Email, existingEmployee.Id);
-            return existingEmployee;
+            throw new InvalidOperationException($"User with email '{employee.Email}' already exists.");
         }
 
         if (employee.Id == Guid.Empty)
@@ -278,50 +267,6 @@ public class UserService
 
         _logger.LogInformation("Rejected user {Id}", id);
         return true;
-    }
-
-    public async Task<int> ApproveBatchAsync(List<string> emails)
-    {
-        if (emails == null || !emails.Any())
-        {
-            return 0;
-        }
-
-        int processedCount = 0;
-
-        foreach (var email in emails)
-        {
-            if (string.IsNullOrWhiteSpace(email)) continue;
-
-            var employee = await _context.Employees
-                .FirstOrDefaultAsync(e => e.Email == email);
-
-            if (employee != null)
-            {
-                employee.AccountStatus = "active";
-                processedCount++;
-            }
-            else
-            {
-                var newEmployee = new Employee
-                {
-                    Id = Guid.NewGuid(),
-                    Email = email.Trim(),
-                    AccountStatus = "active",
-                    Name = "",
-                    Role = "default",
-                    DateOfBirth = DateOnly.MinValue,
-                    PasswordHash = ""
-                };
-
-                _context.Employees.Add(newEmployee);
-                processedCount++;
-            }
-        }
-
-        await _context.SaveChangesAsync();
-        _logger.LogInformation("Batch approved/created {Count} users", processedCount);
-        return processedCount;
     }
 
     public async Task<bool> DeleteAsync(Guid id)

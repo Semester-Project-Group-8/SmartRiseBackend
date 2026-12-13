@@ -107,31 +107,6 @@ public class UserController : ControllerBase
         }
     }
 
-    [HttpPost("approve")]
-    public async Task<IActionResult> ApproveBatch([FromBody] List<string>? emails)
-    {
-        if (!IsAdmin())
-        {
-            return StatusCode(403, new { Message = "Admin privileges required." });
-        }
-
-        if (emails == null || !emails.Any())
-        {
-            return BadRequest(new { Message = "Email list cannot be empty." });
-        }
-
-        try
-        {
-            var count = await _userService.ApproveBatchAsync(emails);
-            return Ok(new { Message = $"Approved {count} users successfully." });
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error approving batch of users");
-            return BadRequest(new { ex.Message });
-        }
-    }
-
     [HttpPatch("{id:guid}/presets")]
     public async Task<IActionResult> UpdatePresets(Guid id, [FromBody] Preset? preset)
     {
