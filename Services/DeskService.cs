@@ -433,6 +433,71 @@ public class DeskService
         return succeeded;
     }
 
+    public async Task<bool> LiftDesksByDepartmentIdAsync(Guid departmentId, string userEmail)
+    {
+        var employee = await _dbContext.Employees
+            .Include(e => e.Admin)
+                .ThenInclude(a => a.Departments)
+            .Include(e => e.WorksIn)
+            .FirstOrDefaultAsync(e => e.Email == userEmail);
+
+        if (employee == null)
+        {
+            _logger.LogWarning("User '{Email}' not found while trying to lift department desks.", userEmail);
+            return false;
+        }
+
+        bool isAuthorized = false;
+        var role = employee.Role?.ToLowerInvariant();
+
+        if (role == "admin")
+        {
+            var admin = await _dbContext.Admins
+                .Include(a => a.Departments)
+                .FirstOrDefaultAsync(a => (a.Employee != null && a.Employee.Email == userEmail) || a.EmployeeId == employee.Id);
+
+            if (admin != null && admin.Departments.Any(d => d.Id == departmentId))
+            {
+                isAuthorized = true;
+            }
+        }
+        else if (role == "cleaner")
+        {
+            var worksInMatch = await _dbContext.WorksIn
+                .AnyAsync(w => w.EmployeeId == employee.Id && w.DepartmentId == departmentId);
+
+            if (worksInMatch)
+            {
+                isAuthorized = true;
+            }
+        }
+
+        if (!isAuthorized)
+        {
+            _logger.LogWarning("User '{Email}' (Role: {Role}) is not assigned to department '{DepartmentId}' and cannot lift its desks.", userEmail, employee.Role, departmentId);
+            return false;
+        }
+
+        var desksToLift = await _dbContext.Desks
+            .Where(d => d.DepartmentId == departmentId)
+            .ToListAsync();
+
+        if (!desksToLift.Any())
+        {
+            _logger.LogWarning("No desks found for department ID '{DepartmentId}'.", departmentId);
+            return false;
+        }
+
+        var succeeded = await LiftDesksAsync(desksToLift);
+
+        if (succeeded)
+        {
+            _logger.LogInformation("Lifted all desks for department ID '{DepartmentId}' by user '{Email}'.", departmentId, userEmail);
+        }
+
+        return succeeded;
+    }
+
     private async Task<bool> LiftDesksAsync(List<Desk> desks)
     {
         var allSucceeded = true;

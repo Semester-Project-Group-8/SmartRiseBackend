@@ -259,4 +259,28 @@ public class DeskController : ControllerBase
 
         return Ok(new { Message = "Desks lifted successfully for the specified major and minor." });
     }
+
+    [HttpPost("lift/department/{departmentId:guid}")]
+    public async Task<IActionResult> LiftDesksByDepartmentId(Guid departmentId)
+    {
+        if (!IsAdminOrCleaner())
+        {
+            return StatusCode(403, new { Message = "Admin or Cleaner privileges required." });
+        }
+
+        var email = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            return Unauthorized();
+        }
+
+        var result = await _deskService.LiftDesksByDepartmentIdAsync(departmentId, email);
+
+        if (!result)
+        {
+            return StatusCode(403, new { Message = "Failed to lift desks. Either department not found or you are not assigned to this department." });
+        }
+
+        return Ok(new { Message = "Desks lifted successfully for the specified department." });
+    }
 }
