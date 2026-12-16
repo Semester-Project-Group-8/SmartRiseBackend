@@ -364,7 +364,6 @@ public class UserService
     {
         var admin = await _context.Admins
             .Include(a => a.Departments)
-                .ThenInclude(d => d.Admin)
             .FirstOrDefaultAsync(a => a.EmployeeId == id || a.Id == id);
 
         if (admin != null)
