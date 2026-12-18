@@ -1,4 +1,5 @@
-﻿using Backend.Models;
+﻿using System.Security.Claims;
+using Backend.Models;
 using Backend.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -7,7 +8,6 @@ namespace Backend.Controllers;
 
 [Route("users")]
 [ApiController]
-[Authorize]
 public class UserController : ControllerBase
 {
     private readonly UserService _userService;
@@ -22,6 +22,7 @@ public class UserController : ControllerBase
     private bool IsAdmin() => User.IsInRole("Admin");
 
     [HttpGet]
+    [Authorize]
     public async Task<IActionResult> ListUsers()
     {
         if (!IsAdmin())
@@ -34,11 +35,24 @@ public class UserController : ControllerBase
     }
 
     [HttpGet("{id:guid}")]
+    [Authorize]
     public async Task<IActionResult> GetUser(Guid id)
     {
         if (!IsAdmin())
         {
-            return StatusCode(403, new { Message = "Admin privileges required." });
+            var email = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+            if (string.IsNullOrWhiteSpace(email))
+            {
+                return Unauthorized();
+            }
+
+            var callingUser = await _userService.GetByEmailAsync(email);
+            if (callingUser == null || callingUser.Id != id)
+            {
+                return StatusCode(403, new { Message = "Access denied. You can only view your own profile." });
+            }
+
+            return Ok(callingUser);
         }
 
         var user = await _userService.GetAsync(id);
@@ -50,6 +64,7 @@ public class UserController : ControllerBase
     }
 
     [HttpGet("approval-pending")]
+    [Authorize]
     public async Task<IActionResult> GetPendingUsers()
     {
         if (!IsAdmin())
@@ -108,6 +123,7 @@ public class UserController : ControllerBase
     }
 
     [HttpPatch("{id:guid}/presets")]
+    [Authorize]
     public async Task<IActionResult> UpdatePresets(Guid id, [FromBody] Preset? preset)
     {
         if (preset == null)
@@ -125,6 +141,7 @@ public class UserController : ControllerBase
     }
 
     [HttpPatch("{id:guid}/approve")]
+    [Authorize]
     public async Task<IActionResult> ApproveUser(Guid id, [FromBody] Approve approval)
     {
         if (!IsAdmin())
@@ -180,6 +197,7 @@ public class UserController : ControllerBase
     }
 
     [HttpPatch("{id:guid}/reject")]
+    [Authorize]
     public async Task<IActionResult> RejectUser(Guid id)
     {
         if (!IsAdmin())
@@ -197,6 +215,7 @@ public class UserController : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
+    [Authorize]
     public async Task<IActionResult> DeleteUser(Guid id)
     {
         if (!IsAdmin())
@@ -214,6 +233,7 @@ public class UserController : ControllerBase
     }
 
     [HttpGet("{id:guid}/desk")]
+    [Authorize]
     public async Task<IActionResult> GetDesk(Guid id)
     {
         var desk = await _userService.GetDesk(id);
@@ -226,6 +246,7 @@ public class UserController : ControllerBase
         return Ok(desk);
     }
     [HttpGet("{id:guid}/departments")]
+    [Authorize]
     public async Task<IActionResult> GetDepartments(Guid id)
     {
         var departments = await _userService.GetDepartments(id);
