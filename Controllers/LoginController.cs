@@ -29,17 +29,12 @@ public class LoginController : ControllerBase
             return BadRequest(new { Message = "User email address and password needed to log in." });
         }
 
-        var token = await _loginService.Login(request);
+        var response = await _loginService.Login(request);
 
-        if (token == null)
+        if (response == null)
         {
             return Unauthorized(new { Message = "Invalid credentials" });
         }
-
-        var response = new LoginResponse 
-        { 
-            Token = token 
-        };
 
         return Ok(response);
     }
