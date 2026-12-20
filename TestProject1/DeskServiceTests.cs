@@ -65,7 +65,7 @@ public class DeskServiceTests
     {
         _httpHandler.ResponseFactory = req => new HttpResponseMessage(HttpStatusCode.OK)
         {
-            Content = new StringContent("[]", Encoding.UTF8, "application/json")
+            Content = new StringContent("[\"desk-1\"]", Encoding.UTF8, "application/json")
         };
 
         var empId = Guid.NewGuid();
