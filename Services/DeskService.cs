@@ -258,13 +258,18 @@ public class DeskService
             return false;
         }
 
-        var employeeHasAnotherDesk = await _dbContext.Desks
-            .AnyAsync(d => d.EmployeeId == assignment.UserId && d.Id != deskId);
+        var employeeExistingDesk = await _dbContext.Desks.FirstOrDefaultAsync(d => d.EmployeeId == assignment.UserId && d.Id != deskId);
 
-        if (employeeHasAnotherDesk)
+        if (employeeExistingDesk!=null)
         {
-            _logger.LogWarning("User '{UserId}' already has another desk.", assignment.UserId);
-            return false;
+            _logger.LogInformation("User '{UserId}' already has another desk. User will be moved with settings to new desk", assignment.UserId);
+            desk.PreferredHeight =employeeExistingDesk.PreferredHeight;
+            desk.SecondHeight =employeeExistingDesk.SecondHeight;
+            if(!await UnassignDeskAsync(employeeExistingDesk.Id,assignment))
+            {
+                _logger.LogWarning($"Desk {employeeExistingDesk.Id} could not be unassigned.");
+                return false;
+            }
         }
 
         if (!desk.DepartmentId.HasValue || desk.Minor == null || string.IsNullOrWhiteSpace(desk.ExternalDeskId))
