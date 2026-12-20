@@ -128,5 +128,7 @@ public class LoginServiceTests
         var result = await _service.Login(request);
 
         Assert.That(result, Is.Not.Null);
+        var token = new System.IdentityModel.Tokens.Jwt.JwtSecurityToken(result!);
+        Assert.That(token.Payload[System.Security.Claims.ClaimTypes.Role], Is.EqualTo("Cleaner"));
     }
 }
