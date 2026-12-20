@@ -35,6 +35,14 @@ public class UserService
             .FirstOrDefaultAsync(e => e.Id == id);
     }
 
+    public async Task<Employee?> GetByEmailAsync(string email)
+    {
+        return await _context.Employees
+            .Include(e => e.Desk)
+            .Include(e => e.Admin)
+            .FirstOrDefaultAsync(e => e.Email == email);
+    }
+
     public async Task<List<Employee>> GetPendingAsync()
     {
         return await _context.Employees

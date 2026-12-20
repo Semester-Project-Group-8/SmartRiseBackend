@@ -23,7 +23,7 @@ public class LoginService
         _passwordService = passwordService;
     }
 
-    public async Task<string?> Login(LoginRequest request)
+    public async Task<LoginResponse?> Login(LoginRequest request)
     {
         var employee = await _dbContext.Employees
             .Include(e => e.Admin)
@@ -49,7 +49,11 @@ public class LoginService
         };
 
         _logger.LogInformation($"{role} {request.UserMail} logged in successfully.");
-        return GenerateJwtToken(request.UserMail, role);
+        return new LoginResponse
+        {
+            Token = GenerateJwtToken(request.UserMail, role),
+            Id = employee.Id,
+        };
     }
 
     private string GenerateJwtToken(string email, string role)
