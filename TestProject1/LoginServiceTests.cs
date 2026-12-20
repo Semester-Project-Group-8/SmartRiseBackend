@@ -81,6 +81,29 @@ public class LoginServiceTests
     }
 
     [Test]
+    public async Task Login_IncorrectPassword_ReturnsNull()
+    {
+        var employee = new Employee
+        {
+            Id = Guid.NewGuid(),
+            Email = "existing@smartrise.com",
+            Name = "Existing User",
+            Role = "default"
+        };
+        employee.PasswordHash = _passwordService.HashPassword(employee, "CorrectPassword123!");
+        _context.Employees.Add(employee);
+        await _context.SaveChangesAsync();
+
+        var result = await _service.Login(new LoginRequest
+        {
+            UserMail = employee.Email,
+            Password = "WrongPassword123!"
+        });
+
+        Assert.That(result, Is.Null);
+    }
+
+    [Test]
     public async Task Login_Edge()
     {
         var rawPassword = "Password123!";
