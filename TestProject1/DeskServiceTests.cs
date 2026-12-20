@@ -107,7 +107,8 @@ public class DeskServiceTests
         {
             Id = Guid.NewGuid(),
             EmployeeId = empId,
-            ExternalDeskId = "desk-1"
+            ExternalDeskId = "desk-1",
+            LastBeaconSeenAt = DateTime.UtcNow.AddMinutes(-5)
         };
         var emp = new Employee { Id = empId, Email = "exited@test.com", Desk = desk, Role = "employee" };
 
