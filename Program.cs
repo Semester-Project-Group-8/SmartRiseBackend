@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using Backend.Models;
+using Hangfire;
+using Hangfire.PostgreSql;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -27,6 +29,14 @@ builder.Services.AddScoped<DepartmentService>();
 builder.Services.AddHttpClient<Backend.Clients.DeskClient>();
 builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(builder.Configuration.GetConnectionString("Database")));
 builder.Services.AddHostedService<DeskSyncWorker>();
+builder.Services.AddScoped<ReturnHeightJobScheduler>();
+builder.Services.AddHangfire(config =>
+    config.UsePostgreSqlStorage(options =>
+        options.UseNpgsqlConnection(
+            builder.Configuration.GetConnectionString("DefaultConnection"))));
+builder.Services.AddScoped<ReturnHeightJob>();
+
+builder.Services.AddHangfireServer();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -211,6 +221,22 @@ using (var scope = app.Services.CreateScope())
     {
         var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
         logger.LogError(ex, "An error occurred while syncing desks and seeding the database.");
+    }
+}
+
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider
+        .GetRequiredService<AppDbContext>();
+
+    var scheduler = scope.ServiceProvider
+        .GetRequiredService<ReturnHeightJobScheduler>();
+
+    var departments = await db.Departments.ToListAsync();
+
+    foreach (var department in departments)
+    {
+        scheduler.ScheduleDepartment(department);
     }
 }
 

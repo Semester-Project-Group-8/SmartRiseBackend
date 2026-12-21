@@ -36,11 +36,6 @@ public class LoginController : ControllerBase
             return Unauthorized(new { Message = "Invalid credentials" });
         }
 
-        var response = new LoginResponse
-        {
-            Token = token
-        };
-
         return Ok(response);
     }
 }

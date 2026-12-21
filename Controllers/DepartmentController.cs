@@ -53,4 +53,11 @@ public class DepartmentController : ControllerBase
         var department = await _departmentService.ListAsync();
         return Ok(department);
     }
+
+    [HttpPut("{id:guid}/EndTime")]
+    public async Task<IActionResult> UpdateDepartment(Guid id, [FromBody] TimeOnly endTime)
+    {
+        var success = await _departmentService.UpdateEndTime(id, endTime);
+        return Ok(success);
+    }
 }

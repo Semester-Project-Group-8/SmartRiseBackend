@@ -1,5 +1,6 @@
 ﻿using Backend.Database;
 using Backend.Models;
+using Backend.Workers;
 using Microsoft.EntityFrameworkCore;
 
 namespace Backend.Services;
@@ -8,11 +9,13 @@ public class DepartmentService
 {
     private readonly AppDbContext _context;
     private readonly ILogger<DepartmentService> _logger;
+    private readonly ReturnHeightJobScheduler _scheduler;
 
-    public DepartmentService(AppDbContext context, ILogger<DepartmentService> logger)
+    public DepartmentService(AppDbContext context, ILogger<DepartmentService> logger, ReturnHeightJobScheduler scheduler)
     {
         _context = context;
         _logger = logger;
+        _scheduler = scheduler;
     }
 
     public async Task<List<Department>> ListAsync()
@@ -51,8 +54,17 @@ public class DepartmentService
         _context.Departments.Add(department);
 
         await _context.SaveChangesAsync();
-
+        _scheduler.ScheduleDepartment(department);
         return department;
     }
-}
 
+    public async Task<bool> UpdateEndTime(Guid id, TimeOnly endTime)
+    {
+        var department = await _context.Departments.FirstOrDefaultAsync(d => d.Id == id);
+        if (department == null) return false;
+        department.EndTime = endTime;
+        await  _context.SaveChangesAsync();
+        _scheduler.ScheduleDepartment(department);
+        return true;
+    }
+}

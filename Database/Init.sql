@@ -30,7 +30,7 @@ CREATE TABLE department(
     id UUID NOT NULL DEFAULT gen_random_uuid(),
     major INT NOT NULL,
     start_time TIME NOT NULL,
-    end_time TIME NOT NULL,
+    end_time TIME,
 
     admin_id UUID,
 
