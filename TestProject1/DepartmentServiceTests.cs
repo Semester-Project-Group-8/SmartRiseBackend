@@ -150,6 +150,42 @@ public class DepartmentServiceTests
     }
 
     [Test]
+    public async Task UpdateEndTime_Positive()
+    {
+        var deptId = Guid.NewGuid();
+        var dept = new Department { Id = deptId, Major = 105, EndTime = new TimeOnly(17, 0) };
+        _context.Departments.Add(dept);
+        await _context.SaveChangesAsync();
+
+        var result = await _service.UpdateEndTime(deptId, new TimeOnly(18, 0));
+
+        Assert.That(result, Is.True);
+        Assert.That(dept.EndTime, Is.EqualTo(new TimeOnly(18, 0)));
+    }
+
+    [Test]
+    public async Task UpdateEndTime_Negative()
+    {
+        var result = await _service.UpdateEndTime(Guid.NewGuid(), new TimeOnly(18, 0));
+
+        Assert.That(result, Is.False);
+    }
+
+    [Test]
+    public async Task UpdateEndTime_Edge()
+    {
+        var deptId = Guid.NewGuid();
+        var dept = new Department { Id = deptId, Major = 105 };
+        _context.Departments.Add(dept);
+        await _context.SaveChangesAsync();
+
+        var result = await _service.UpdateEndTime(deptId, TimeOnly.MinValue);
+
+        Assert.That(result, Is.True);
+        Assert.That(dept.EndTime, Is.EqualTo(TimeOnly.MinValue));
+    }
+
+    [Test]
     public async Task UpdateDepartmentHeightAsync_Positive()
     {
         var deptId = Guid.NewGuid();
