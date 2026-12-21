@@ -33,7 +33,7 @@ builder.Services.AddScoped<ReturnHeightJobScheduler>();
 builder.Services.AddHangfire(config =>
     config.UsePostgreSqlStorage(options =>
         options.UseNpgsqlConnection(
-            builder.Configuration.GetConnectionString("DefaultConnection"))));
+            builder.Configuration.GetConnectionString("Database"))));
 builder.Services.AddScoped<ReturnHeightJob>();
 
 builder.Services.AddHangfireServer();

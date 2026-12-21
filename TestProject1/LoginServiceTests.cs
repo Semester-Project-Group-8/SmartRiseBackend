@@ -64,6 +64,7 @@ public class LoginServiceTests
         var result = await _service.Login(request);
 
         Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Token, Is.Not.Null.And.Not.Empty);
     }
 
     [Test]
@@ -128,7 +129,7 @@ public class LoginServiceTests
         var result = await _service.Login(request);
 
         Assert.That(result, Is.Not.Null);
-        var token = new System.IdentityModel.Tokens.Jwt.JwtSecurityToken(result!);
+        var token = new System.IdentityModel.Tokens.Jwt.JwtSecurityToken(result!.Token);
         Assert.That(token.Payload[System.Security.Claims.ClaimTypes.Role], Is.EqualTo("Cleaner"));
     }
 }
