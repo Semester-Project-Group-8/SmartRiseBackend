@@ -111,7 +111,7 @@ namespace Backend.Database
                 entity.Property(e => e.EmployeeId).HasColumnName("employee_id");
                 entity.Property(e => e.DepartmentId).HasColumnName("department_id");
                 
-                //this tells efcore that that primarykey we create in sql for WorksIn(department+employee) is like a combination of these two
+                //this tells efcore that primarykey we create in sql for WorksIn(department+employee) is like a combination of these two
                 entity.HasKey(e => new
                 {
                     e.EmployeeId,

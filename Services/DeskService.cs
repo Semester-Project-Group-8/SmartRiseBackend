@@ -3,7 +3,6 @@ using Backend.Models.DeskApi;
 using Backend.Database;
 using Backend.Clients;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Backend.Services;
 
@@ -23,7 +22,6 @@ public class DeskService
         _deskClient = deskClient;
     }
 
-    // Changed it so it can handle cleaner calling it and it lifts all tables
     public async Task<bool> ProcessDetectionAsync(string email, string state)
     {
         var employee = await _dbContext.Employees
@@ -39,14 +37,14 @@ public class DeskService
             return false;
         }
 
-        if (employee.Role.ToLowerInvariant() == "cleaner")
+        if (employee.Role.Equals("cleaner", StringComparison.InvariantCultureIgnoreCase))
         {
             var departments = employee.WorksIn
                 .Select(w => w.Department)
                 .Where(d => d != null)
                 .ToList();
 
-            if (!departments.Any())
+            if (departments.Count == 0)
             {
                 _logger.LogWarning("Cleaner '{Email}' has no assigned departments.", email);
                 return false;
@@ -348,7 +346,6 @@ public class DeskService
             createdCount++;
         }
 
-        //added this because we just get tables that he has but never remove the tables only we have
         var desksToDelete = existingDesks.Where(d => !externalIds.Contains(d.ExternalDeskId)).ToList();
         _logger.LogInformation($"Some desks were decomissioned. Dropping {desksToDelete.Count()} desks.");
         foreach (var desk in desksToDelete)
@@ -453,7 +450,7 @@ public class DeskService
     {
         var employee = await _dbContext.Employees
             .Include(e => e.Admin)
-                .ThenInclude(a => a.Departments)
+                .ThenInclude(a => a!.Departments)
             .Include(e => e.WorksIn)
             .FirstOrDefaultAsync(e => e.Email == userEmail);
 
@@ -466,25 +463,32 @@ public class DeskService
         bool isAuthorized = false;
         var role = employee.Role?.ToLowerInvariant();
 
-        if (role == "admin")
+        switch (role)
         {
-            var admin = await _dbContext.Admins
-                .Include(a => a.Departments)
-                .FirstOrDefaultAsync(a => (a.Employee != null && a.Employee.Email == userEmail) || a.EmployeeId == employee.Id);
-
-            if (admin != null && admin.Departments.Any(d => d.Id == departmentId))
+            case "admin":
             {
-                isAuthorized = true;
+                var admin = await _dbContext.Admins
+                    .Include(a => a.Departments)
+                    .FirstOrDefaultAsync(a => (a.Employee != null && a.Employee.Email == userEmail) || a.EmployeeId == employee.Id);
+
+                if (admin != null && admin.Departments.Any(d => d.Id == departmentId))
+                {
+                    isAuthorized = true;
+                }
+
+                break;
             }
-        }
-        else if (role == "cleaner")
-        {
-            var worksInMatch = await _dbContext.WorksIn
-                .AnyAsync(w => w.EmployeeId == employee.Id && w.DepartmentId == departmentId);
-
-            if (worksInMatch)
+            case "cleaner":
             {
-                isAuthorized = true;
+                var worksInMatch = await _dbContext.WorksIn
+                    .AnyAsync(w => w.EmployeeId == employee.Id && w.DepartmentId == departmentId);
+
+                if (worksInMatch)
+                {
+                    isAuthorized = true;
+                }
+
+                break;
             }
         }
 

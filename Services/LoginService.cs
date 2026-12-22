@@ -1,7 +1,4 @@
-using Backend.Models;
-using Backend.Models.DeskApi;
 using Backend.Database;
-using Backend.Clients;
 using Microsoft.EntityFrameworkCore;
 using Backend.Models.Login;
 using System.IdentityModel.Tokens.Jwt;
@@ -56,7 +53,7 @@ public class LoginService
         };
     }
 
-    private string GenerateJwtToken(string email, string role)
+    private static string GenerateJwtToken(string email, string role)
     {
         var securityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes("TokenSecurityPasscode123456789_32chars")); 
         var credentials = new SigningCredentials(securityKey, SecurityAlgorithms.HmacSha256);
