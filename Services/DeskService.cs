@@ -553,7 +553,7 @@ public class DeskService
             {
                 var succeeded = await _deskClient.SetDeskPositionAsync(
                     desk.ExternalDeskId,
-                    1320);
+                    (int)desk.CompanyHeight);
 
                 if (!succeeded)
                 {
