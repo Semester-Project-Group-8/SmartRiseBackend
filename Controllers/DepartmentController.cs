@@ -7,6 +7,7 @@ namespace Backend.Controllers;
 
 [Route("departments")]
 [ApiController]
+[Authorize]
 public class DepartmentController : ControllerBase
 {
     private readonly DepartmentService _departmentService;
@@ -52,5 +53,23 @@ public class DepartmentController : ControllerBase
     {
         var department = await _departmentService.ListAsync();
         return Ok(department);
+    }
+
+    [HttpPut("{id:guid}/end-time")]
+    public async Task<IActionResult> UpdateDepartment(Guid id, [FromBody] TimeOnly endTime)
+    {
+        var success = await _departmentService.UpdateEndTime(id, endTime);
+        return Ok(success);
+    }
+
+    [HttpPut("{id:guid}/height")]
+    public async Task<IActionResult> UpdateDepartmentHeight(Guid id, [FromBody] float height)
+    {
+        var success = await _departmentService.UpdateDepartmentHeightAsync(id, height);
+        if (!success)
+        {
+            return NotFound(new { Message = "Department not found." });
+        }
+        return Ok(new { Message = "Department height updated successfully." });
     }
 }

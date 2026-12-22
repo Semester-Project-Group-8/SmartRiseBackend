@@ -514,6 +514,28 @@ public class DeskService
         return succeeded;
     }
 
+    public async Task<bool> LiftDesksByDepartmentIdAsync(Guid departmentId)
+    {
+        var desksToLift = await _dbContext.Desks
+            .Where(d => d.DepartmentId == departmentId)
+            .ToListAsync();
+
+        if (!desksToLift.Any())
+        {
+            _logger.LogWarning("No desks found for department '{DepartmentId}'.", departmentId);
+            return false;
+        }
+        
+        var succeeded = await LiftDesksAsync(desksToLift);
+
+        if (succeeded)
+        {
+            _logger.LogInformation("Lifted all desks for department '{DepartmentId}'.", departmentId);
+        }
+        
+        return succeeded;
+    }
+
     private async Task<bool> LiftDesksAsync(List<Desk> desks)
     {
         var allSucceeded = true;
@@ -531,7 +553,7 @@ public class DeskService
             {
                 var succeeded = await _deskClient.SetDeskPositionAsync(
                     desk.ExternalDeskId,
-                    1320);
+                    (int)desk.CompanyHeight);
 
                 if (!succeeded)
                 {
