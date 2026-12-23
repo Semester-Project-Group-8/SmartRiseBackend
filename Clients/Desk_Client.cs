@@ -27,7 +27,6 @@ public class DeskClient
         {
             throw new Exception("Error while getting desk ids", ex);
         }
-
     }
 
     public async Task<DeskDetails?> GetDeskDetailsAsync(string deskId)

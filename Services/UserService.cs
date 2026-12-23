@@ -192,7 +192,7 @@ public class UserService
         return true;
     }
 
-    public async Task<bool> ApproveCleanerAsync(Guid id, List<Guid> departmentGuids)
+    public async Task<bool> ApproveCleanerAsync(Guid id, List<Guid>? departmentGuids)
     {
         var employee = await _context.Employees.FindAsync(id);
         if (employee == null || departmentGuids == null) return false;
@@ -200,7 +200,6 @@ public class UserService
         employee.AccountStatus = "active";
         employee.Role = "cleaner";
 
-        // Cleaners cannot have a desk
         var existingDesk = await _context.Desks.FirstOrDefaultAsync(d => d.EmployeeId == employee.Id);
         if (existingDesk != null)
         {
@@ -347,17 +346,15 @@ public class UserService
 
         var employee = await _context.Employees
             .Include(e => e.Desk)
-                .ThenInclude(d => d.Department)
-                    .ThenInclude(dept => dept.Admin)
+                .ThenInclude(d => d!.Department)
+                    .ThenInclude(dept => dept!.Admin)
             .FirstOrDefaultAsync(e => e.Id == id);
 
-        if (employee?.Desk?.Department != null)
+        if (employee?.Desk?.Department == null) return null;
         {
             var dept = employee.Desk.Department;
             if (dept.Admin != null) dept.AdminId = dept.Admin.EmployeeId;
             return dept;
         }
-
-        return null;
     }
 }

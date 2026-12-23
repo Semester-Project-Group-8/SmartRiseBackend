@@ -1,19 +1,18 @@
-﻿using Backend.Models;
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 
 namespace Backend.Services
 {
     public class PasswordService
     {
-        public string HashPassword<T>(T user, string password) where T : class//to be used at password creation
+        public string HashPassword<T>(T user, string password) where T : class
         {
             var hasher = new PasswordHasher<T>();
-            return hasher.HashPassword(user, password);//return hashed password string pwd -> hashing -> string hashedpassword
+            return hasher.HashPassword(user, password);
         }
-        public bool VerifyPassword<T>(T user,string hashedPassword,string password) where T : class//used at every signin
+        public bool VerifyPassword<T>(T user,string hashedPassword,string password) where T : class
         {
             var hasher = new PasswordHasher<T>();
-            return hasher.VerifyHashedPassword(user, hashedPassword, password) == PasswordVerificationResult.Success;//return true or false if password succeded
+            return hasher.VerifyHashedPassword(user, hashedPassword, password) == PasswordVerificationResult.Success;
         }
     }
 }
