@@ -38,6 +38,7 @@ public class DepartmentController : ControllerBase
             return BadRequest(new { Message = ex.Message });
         }
     }
+    
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetDepartment(Guid id)
     {
@@ -48,6 +49,7 @@ public class DepartmentController : ControllerBase
         }
         return Ok(department);
     }
+
     [HttpGet]
     public async Task<IActionResult> ListDepartments()
     {

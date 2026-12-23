@@ -6,5 +6,4 @@ public class DeskPosition
 {
     [JsonPropertyName("position_mm")]
     public int PositionMm { get; set; }
-    
 }
