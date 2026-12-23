@@ -349,15 +349,15 @@ public class DeskService
         }
 
         //added this because we just get tables that he has but never remove the tables only we have
-        var desksToDelete = existingDesks.Where(d => !externalIds.Contains(d.ExternalDeskId)).ToList();
-        _logger.LogInformation($"Some desks were decomissioned. Dropping {desksToDelete.Count()} desks.");
-        foreach (var desk in desksToDelete)
-        {
-            var tickets = _dbContext.Tickets.Where(t => t.DeskId == desk.Id);
-            _logger.LogInformation($"Desk {desk.Id} has tickets. Deleting {tickets.Count()} tickets.");
-            _dbContext.Tickets.RemoveRange(tickets);
-        }
-        _dbContext.Desks.RemoveRange(desksToDelete);
+        //var desksToDelete = existingDesks.Where(d => !externalIds.Contains(d.ExternalDeskId)).ToList();
+        //_logger.LogInformation($"Some desks were decomissioned. Dropping {desksToDelete.Count()} desks.");
+        //foreach (var desk in desksToDelete)
+        //{
+        //    var tickets = _dbContext.Tickets.Where(t => t.DeskId == desk.Id);
+        //    _logger.LogInformation($"Desk {desk.Id} has tickets. Deleting {tickets.Count()} tickets.");
+        //    _dbContext.Tickets.RemoveRange(tickets);
+        //}
+        //_dbContext.Desks.RemoveRange(desksToDelete);
 
         await _dbContext.SaveChangesAsync();
         return createdCount;
